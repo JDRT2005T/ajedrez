@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#161512">
+<title>Ajedrez del grupo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#161512;--panel:#262421;--borde:#3a3733;--texto:#e8e6e3;--suave:#9b9893;--verde:#629924;--verde2:#7fbf3a;--rojo:#c33;--claro:#f0d9b5;--oscuro:#b58863;--marca:rgba(155,199,0,.45)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:Outfit,system-ui,sans-serif}
+body{min-height:100vh;display:flex;justify-content:center;padding:10px 0 30px}
+main{width:min(100vw - 16px,560px)}
+.jugador{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:10px;padding:9px 12px;margin:8px 0;border:2px solid transparent;transition:border-color .25s}
+.jugador.turno{border-color:var(--verde2)}
+.jugador .ficha{width:22px;height:22px;border-radius:50%;border:2px solid #000;flex:none}
+.jugador .nombre{font-weight:800;font-size:17px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jugador .etq{font-size:12px;color:var(--suave)}
+.jugador .comidas{font-size:13px;color:var(--suave);white-space:nowrap}
+#tablero{position:relative;width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 6px 24px #0008}
+.casilla{position:absolute;width:12.5%;height:12.5%}
+.casilla.c{background:var(--claro)}.casilla.o{background:var(--oscuro)}
+.casilla.ult::after{content:"";position:absolute;inset:0;background:var(--marca)}
+.casilla.sel::after{content:"";position:absolute;inset:0;background:rgba(20,85,30,.5)}
+.casilla.jaque{background:radial-gradient(circle,#ff2a2a 0%,#e0141488 40%,transparent 75%),var(--oscuro)}
+.casilla .coord{position:absolute;font-size:11px;font-weight:600;pointer-events:none;z-index:1}
+.casilla.c .coord{color:var(--oscuro)}.casilla.o .coord{color:var(--claro)}
+.coord.f{left:3px;top:1px}.coord.l{right:3px;bottom:0}
+.punto{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+.punto::after{content:"";width:30%;height:30%;border-radius:50%;background:rgba(20,85,30,.5)}
+.punto.come::after{width:92%;height:92%;background:none;border:5px solid rgba(20,85,30,.5)}
+.pieza{position:absolute;width:12.5%;height:12.5%;z-index:3;transition:transform .18s ease;pointer-events:none}
+.pieza img{width:100%;height:100%;display:block}
+.pieza.arrastra{transition:none;z-index:10;transform-origin:center;scale:1.25;filter:drop-shadow(0 6px 6px #0007)}
+#estado{text-align:center;font-size:18px;font-weight:800;margin:10px 0 4px;min-height:26px}
+#estado.tuyo{color:var(--verde2)}
+.fila{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+button,.boton{flex:1;min-width:120px;border:0;border-radius:10px;padding:13px 10px;font:600 16px Outfit,sans-serif;cursor:pointer;background:var(--borde);color:var(--texto);text-align:center;text-decoration:none;display:block}
+button.verde,.boton.verde{background:var(--verde);color:#fff}
+button.rojo{background:#5a2320;color:#ffb4ab}
+button:active,.boton:active{filter:brightness(1.2)}
+.caja{background:var(--panel);border-radius:12px;padding:14px;margin:10px 0}
+.caja h3{margin:0 0 8px;font-size:15px;color:var(--suave);font-weight:600}
+#espectadores{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--borde);border-radius:20px;padding:4px 11px;font-size:14px}
+.chip.jug{background:#2f4a17}
+#jugadas{font-size:14px;color:var(--suave);line-height:1.7;max-height:110px;overflow:auto}
+#jugadas b{color:var(--texto);font-weight:600}
+input{width:100%;padding:12px;border-radius:10px;border:2px solid var(--borde);background:#1c1b18;color:var(--texto);font:16px Outfit,sans-serif}
+.oculto{display:none!important}
+.aviso{background:#4a3b12;color:#ffd970;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+#capa{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#capa .caja{max-width:420px;width:100%;text-align:center}
+#capa h2{margin:4px 0 10px}
+.promo{display:flex;gap:8px;justify-content:center}
+.promo img{width:64px;height:64px;background:var(--claro);border-radius:10px;padding:4px;cursor:pointer}
+.pequeno{font-size:13px;color:var(--suave)}
+.codigo{font-size:30px;font-weight:800;letter-spacing:4px;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+  <div id="cargando" class="caja" style="text-align:center">Cargando partida…</div>
+  <div id="juego" class="oculto">
+    <div class="jugador" id="arriba"><span class="ficha"></span><div style="flex:1;min-width:0"><div class="nombre"></div><div class="etq"></div></div><span class="comidas"></span></div>
+    <div id="tablero"></div>
+    <div class="jugador" id="abajo"><span class="ficha"></span><div style="flex:1;min-width:0"><div class="nombre"></div><div class="etq"></div></div><span class="comidas"></span></div>
+    <div id="estado"></div>
+    <div id="avisoBot" class="aviso oculto">😴 El bot está apagado ahora mismo. Las jugadas llegarán cuando lo prendan.</div>
+    <div id="avisoTablas" class="aviso oculto"></div>
+
+    <!-- ¿quién eres? -->
+    <div id="elegir" class="caja">
+      <h3>¿Quién eres?</h3>
+      <div class="fila"><button class="verde" id="soyW"></button><button class="verde" id="soyB"></button></div>
+      <div class="fila"><button id="soyEsp">👀 Solo quiero mirar</button></div>
+    </div>
+    <div id="verificar" class="caja oculto" style="text-align:center">
+      <h3>Comprueba que eres tú</h3>
+      <div>Toca el botón, se abre WhatsApp con un mensaje listo. <b>Solo dale enviar</b> y vuelve aquí.</div>
+      <div class="codigo" id="codigo"></div>
+      <a class="boton verde" id="linkWa" target="_blank" rel="noopener">📲 Enviar por WhatsApp</a>
+      <div class="pequeno" style="margin-top:10px">Esperando la respuesta del bot… <span id="girando">⏳</span></div>
+      <div class="fila"><button id="cancelarVerif">Volver</button></div>
+    </div>
+    <div id="nombreEsp" class="caja oculto">
+      <h3>¿Cómo te llamas?</h3>
+      <input id="inpNombre" maxlength="20" placeholder="Tu nombre">
+      <div class="fila"><button class="verde" id="entrarEsp">Entrar a mirar</button></div>
+    </div>
+    <div id="acciones" class="fila oculto">
+      <button id="btnTablas">🤝 Ofrecer tablas</button>
+      <button class="rojo" id="btnRendir">🏳️ Rendirme</button>
+    </div>
+
+    <div class="caja"><h3>👀 Mirando ahora</h3><div id="espectadores"></div></div>
+    <div class="caja"><h3>Jugadas</h3><div id="jugadas">Todavía no hay jugadas.</div></div>
+    <div class="pequeno" style="text-align:center">Piezas: Colin M.L. Burnett (CC BY-SA 3.0)</div>
+  </div>
+</main>
+<div id="capa" class="oculto"><div class="caja" id="capaCaja"></div></div>
+
+<script type="module">
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+
+const sb = createClient('https://kuyeziqwschacefbgjhs.supabase.co', 'sb_publishable_DAyCnLHJVHprc-QO7QOp4g_15UV8NEA');
+const $ = id => document.getElementById(id);
+const P = new URLSearchParams(location.search).get('p');
+const guardado = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} };
+
+let estado = null, juego = new Chess(), miRol = null, sesion = guardado('aj-ses-' + P), soyEspectador = false;
+let seleccion = null, enviando = false, vista = 'w';
+if (!sesion) { sesion = crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)); guardado('aj-ses-' + P, sesion); }
+
+// ---------- tablero ----------
+const tablero = $('tablero');
+const casillas = {}, piezasEl = {};
+const pos = sq => { const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1; return vista === 'w' ? [f, 7 - r] : [7 - f, r]; };
+function armarCasillas() {
+  tablero.querySelectorAll('.casilla').forEach(e => e.remove());
+  for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
+    const sq = 'abcdefgh'[f] + (r + 1), [x, y] = pos(sq);
+    const d = document.createElement('div');
+    d.className = 'casilla ' + ((f + r) % 2 ? 'c' : 'o');
+    d.style.left = x * 12.5 + '%'; d.style.top = y * 12.5 + '%';
+    if (x === 0) d.innerHTML += `<span class="coord f">${r + 1}</span>`;
+    if (y === 7) d.innerHTML += `<span class="coord l">${'abcdefgh'[f]}</span>`;
+    tablero.appendChild(d); casillas[sq] = d;
+  }
+}
+function dibujar() {
+  const tab = juego.board(), vistas = new Set();
+  for (const fila of tab) for (const p of fila) if (p) {
+    const clave = p.square;
+    let el = piezasEl[clave];
+    const img = `piezas/${p.color}${p.type.toUpperCase()}.svg`;
+    if (!el) { el = document.createElement('div'); el.className = 'pieza'; el.innerHTML = `<img src="${img}" draggable="false">`; tablero.appendChild(el); }
+    else if (!el.firstChild.src.endsWith(img)) el.firstChild.src = img;
+    const [x, y] = pos(p.square); el.style.left = x * 12.5 + '%'; el.style.top = y * 12.5 + '%'; el.style.transform = '';
+    vistas.add(clave); piezasEl[clave] = el;
+  }
+  for (const k in piezasEl) if (!vistas.has(k)) { piezasEl[k].remove(); delete piezasEl[k]; }
+  for (const sq in casillas) casillas[sq].classList.remove('ult', 'sel', 'jaque');
+  tablero.querySelectorAll('.punto').forEach(e => e.remove());
+  if (estado?.ultima) { casillas[estado.ultima.from]?.classList.add('ult'); casillas[estado.ultima.to]?.classList.add('ult'); }
+  if (juego.inCheck()) for (const fila of tab) for (const p of fila) if (p?.type === 'k' && p.color === juego.turn()) casillas[p.square].classList.add('jaque');
+  if (seleccion) {
+    casillas[seleccion].classList.add('sel');
+    for (const m of juego.moves({ square: seleccion, verbose: true })) {
+      const d = document.createElement('div'); d.className = 'punto' + (m.captured ? ' come' : '');
+      const [x, y] = pos(m.to); d.style.cssText = `left:${x * 12.5}%;top:${y * 12.5}%;width:12.5%;height:12.5%`;
+      tablero.appendChild(d);
+    }
+  }
+}
+// mover a una pieza existente con animación (antes de que llegue la confirmación)
+function moverLocal(m) {
+  const el = piezasEl[m.from];
+  if (piezasEl[m.to]) { piezasEl[m.to].remove(); delete piezasEl[m.to]; }
+  if (el) { delete piezasEl[m.from]; piezasEl[m.to] = el; }
+}
+const puedoMover = () => miRol && estado && !estado.fin && juego.turn() === miRol && !enviando;
+const casillaEn = (cx, cy) => {
+  const r = tablero.getBoundingClientRect();
+  const x = Math.floor((cx - r.left) / r.width * 8), y = Math.floor((cy - r.top) / r.height * 8);
+  if (x < 0 || x > 7 || y < 0 || y > 7) return null;
+  const f = vista === 'w' ? x : 7 - x, rk = vista === 'w' ? 7 - y : y;
+  return 'abcdefgh'[f] + (rk + 1);
+};
+let arrastre = null;
+tablero.addEventListener('pointerdown', e => {
+  if (!puedoMover()) return;
+  const sq = casillaEn(e.clientX, e.clientY); if (!sq) return;
+  const p = juego.get(sq);
+  if (seleccion && seleccion !== sq && juego.moves({ square: seleccion, verbose: true }).some(m => m.to === sq)) { intentar(seleccion, sq); return; }
+  if (p && p.color === miRol) {
+    seleccion = sq; dibujar();
+    const el = piezasEl[sq], r = tablero.getBoundingClientRect();
+    arrastre = { sq, el, r, movido: false, x0: e.clientX, y0: e.clientY };
+    tablero.setPointerCapture(e.pointerId);
+  } else { seleccion = null; dibujar(); }
+});
+tablero.addEventListener('pointermove', e => {
+  if (!arrastre) return;
+  const { el, r } = arrastre;
+  if (!arrastre.movido && Math.hypot(e.clientX - arrastre.x0, e.clientY - arrastre.y0) < 6) return;
+  arrastre.movido = true; el.classList.add('arrastra');
+  const tam = r.width / 8;
+  el.style.left = (e.clientX - r.left - tam / 2) / r.width * 100 + '%';
+  el.style.top = (e.clientY - r.top - tam / 2) / r.height * 100 + '%';
+});
+const soltar = e => {
+  if (!arrastre) return;
+  const a = arrastre; arrastre = null; a.el.classList.remove('arrastra');
+  if (!a.movido) return;   // fue un toque: queda seleccionada
+  const sq = casillaEn(e.clientX, e.clientY);
+  if (sq && sq !== a.sq && juego.moves({ square: a.sq, verbose: true }).some(m => m.to === sq)) intentar(a.sq, sq);
+  else { const [x, y] = pos(a.sq); a.el.style.left = x * 12.5 + '%'; a.el.style.top = y * 12.5 + '%'; }
+};
+tablero.addEventListener('pointerup', soltar);
+tablero.addEventListener('pointercancel', soltar);
+
+async function intentar(desde, hasta) {
+  const opciones = juego.moves({ square: desde, verbose: true }).filter(m => m.to === hasta);
+  let promo = null;
+  if (opciones.some(m => m.promotion)) { promo = await pedirPromocion(); if (!promo) { seleccion = null; dibujar(); return; } }
+  const prueba = new Chess(juego.fen());
+  let m; try { m = prueba.move({ from: desde, to: hasta, promotion: promo || 'q' }); } catch { return; }
+  // se ve al instante; si el bot la rechaza, el tablero vuelve a la posición real
+  moverLocal(m); juego = prueba; seleccion = null; enviando = true; dibujar(); pintarEstado();
+  navigator.vibrate?.(15);
+  const { data, error } = await sb.rpc('aj_accion', { p: P, s: sesion, t: 'mover', d: desde, h: hasta, pr: promo });
+  if (error || data !== 'ok') { enviando = false; aplicar(estado); mensaje(data === 'no_verificado' ? 'Tienes que verificarte otra vez.' : 'No se pudo enviar la jugada, intenta otra vez.'); }
+  setTimeout(() => { if (enviando) { enviando = false; pintarEstado(); } }, 15000);
+}
+function pedirPromocion() {
+  return new Promise(ok => {
+    const c = miRol;
+    $('capaCaja').innerHTML = `<h2>¿En qué lo conviertes?</h2><div class="promo">${['q', 'r', 'b', 'n'].map(t => `<img data-t="${t}" src="piezas/${c}${t.toUpperCase()}.svg">`).join('')}</div><div class="fila"><button id="noPromo">Cancelar</button></div>`;
+    $('capa').classList.remove('oculto');
+    $('capaCaja').onclick = e => { const t = e.target.dataset?.t; if (t || e.target.id === 'noPromo') { $('capa').classList.add('oculto'); ok(t || null); } };
+  });
+}
+function mensaje(txt, titulo = '') {
+  $('capaCaja').innerHTML = `${titulo ? `<h2>${titulo}</h2>` : ''}<div style="font-size:17px;white-space:pre-line">${txt}</div><div class="fila"><button class="verde" id="okMsg">Entendido</button></div>`;
+  $('capa').classList.remove('oculto'); $('okMsg').onclick = () => $('capa').classList.add('oculto');
+}
+function confirmar(txt) {
+  return new Promise(ok => {
+    $('capaCaja').innerHTML = `<h2>${txt}</h2><div class="fila"><button id="cNo">No</button><button class="rojo" id="cSi">Sí</button></div>`;
+    $('capa').classList.remove('oculto');
+    $('cNo').onclick = () => { $('capa').classList.add('oculto'); ok(false); };
+    $('cSi').onclick = () => { $('capa').classList.add('oculto'); ok(true); };
+  });
+}
+
+// ---------- estado que publica el bot ----------
+const VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+const GLIFO = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
+function comidas() {
+  const inicio = { p: 8, n: 2, b: 2, r: 2, q: 1 }, quedan = { w: {}, b: {} };
+  for (const f of juego.board()) for (const p of f) if (p) quedan[p.color][p.type] = (quedan[p.color][p.type] || 0) + 1;
+  const res = { w: '', b: '' }, pts = { w: 0, b: 0 };
+  for (const c of ['w', 'b']) { const otro = c === 'w' ? 'b' : 'w';
+    for (const t of ['q', 'r', 'b', 'n', 'p']) { const n = Math.max(0, inicio[t] - (quedan[otro][t] || 0)); res[c] += GLIFO[t].repeat(n); pts[c] += n * VALOR[t]; } }
+  return { res, dif: pts.w - pts.b };
+}
+function pintarJugador(el, color) {
+  const j = color === 'w' ? estado.blancas : estado.negras;
+  el.querySelector('.ficha').style.background = color === 'w' ? '#fff' : '#111';
+  el.querySelector('.nombre').textContent = j.nombre;
+  el.querySelector('.etq').textContent = (color === 'w' ? 'Blancas' : 'Negras') + (miRol === color ? ' · tú' : '');
+  const c = comidas(), d = color === 'w' ? c.dif : -c.dif;
+  el.querySelector('.comidas').textContent = c.res[color] + (d > 0 ? ` +${d}` : '');
+  el.classList.toggle('turno', !estado.fin && juego.turn() === color);
+}
+function pintarEstado() {
+  if (!estado) return;
+  pintarJugador($('arriba'), vista === 'w' ? 'b' : 'w');
+  pintarJugador($('abajo'), vista);
+  const t = juego.turn(), quien = t === 'w' ? estado.blancas : estado.negras;
+  const e = $('estado'); e.classList.remove('tuyo');
+  if (estado.fin) {
+    const r = estado.fin.resultado;
+    e.textContent = r === 0.5 ? '🤝 Tablas' : `🏆 Ganó ${r === 1 ? estado.blancas.nombre : estado.negras.nombre}`;
+  } else if (enviando) e.textContent = 'Enviando jugada…';
+  else if (miRol === t) { e.textContent = (juego.inCheck() ? '⚠️ ¡Jaque! ' : '') + '🟢 Te toca a ti'; e.classList.add('tuyo'); }
+  else e.textContent = (juego.inCheck() ? '⚠️ ¡Jaque! ' : '') + `Turno de ${quien.nombre}` + (quien.maquina ? ' (pensando…)' : '');
+  const lista = estado.jugadas || [];
+  $('jugadas').innerHTML = lista.length ? lista.map((j, i) => (i % 2 === 0 ? `<b>${i / 2 + 1}.</b> ` : '') + j).join(' ') : 'Todavía no hay jugadas.';
+  $('jugadas').scrollTop = 1e6;
+  $('acciones').classList.toggle('oculto', !miRol || !!estado.fin);
+  $('btnTablas').classList.toggle('oculto', !!estado.maquina);
+  const at = $('avisoTablas');
+  if (estado.tablas && !estado.fin) {
+    at.classList.remove('oculto');
+    at.textContent = estado.tablas === miRol ? '🤝 Ofreciste tablas. Esperando respuesta…' : `🤝 ${(estado.tablas === 'w' ? estado.blancas : estado.negras).nombre} ofrece tablas.` + (miRol ? ' Toca "Aceptar tablas" si quieres.' : '');
+    $('btnTablas').textContent = miRol && estado.tablas !== miRol ? '🤝 Aceptar tablas' : '🤝 Ofrecer tablas';
+  } else { at.classList.add('oculto'); $('btnTablas').textContent = '🤝 Ofrecer tablas'; }
+  $('elegir').classList.toggle('oculto', !!miRol || soyEspectador || !!estado.fin || $('verificar').classList.contains('oculto') === false || $('nombreEsp').classList.contains('oculto') === false);
+  $('soyW').textContent = '⚪ Soy ' + estado.blancas.nombre; $('soyB').textContent = '⚫ Soy ' + estado.negras.nombre;
+  $('soyW').classList.toggle('oculto', estado.blancas.maquina); $('soyB').classList.toggle('oculto', estado.negras.maquina);
+}
+let finMostrado = false;
+function aplicar(nuevo) {
+  if (!nuevo) return;
+  const antes = estado;
+  estado = nuevo; enviando = false;
+  const j = new Chess(); try { j.load(nuevo.fen); } catch {}
+  // animación de la jugada del rival
+  if (nuevo.ultima && antes && antes.fen !== nuevo.fen && piezasEl[nuevo.ultima.from] && juego.fen() !== nuevo.fen) {
+    moverLocal({ from: nuevo.ultima.from, to: nuevo.ultima.to });
+    if (miRol && j.turn() === miRol) navigator.vibrate?.([30, 40, 30]);
+  }
+  juego = j; seleccion = null; dibujar(); pintarEstado(); actualizarPresencia();
+  if (nuevo.fin && !finMostrado && antes) {
+    finMostrado = true;
+    const r = nuevo.fin.resultado;
+    mensaje(`${String(nuevo.fin.motivo).replaceAll('*', '')}\n\n${r === 0.5 ? '🤝 Tablas' : `🏆 Ganó ${r === 1 ? nuevo.blancas.nombre : nuevo.negras.nombre}`}\n\nEl ranking ya se actualizó en el grupo.`, '🏁 Partida terminada');
+  }
+}
+
+// ---------- quién soy ----------
+async function revisarRol() {
+  const { data } = await sb.rpc('aj_mi_rol', { p: P, s: sesion });
+  if (data && data !== miRol) {
+    miRol = data; soyEspectador = false; vista = miRol; armarCasillas();
+    for (const k in piezasEl) { piezasEl[k].remove(); delete piezasEl[k]; }
+    $('verificar').classList.add('oculto'); dibujar(); pintarEstado(); actualizarPresencia();
+  }
+  return data;
+}
+let esperaVerif = null;
+async function quieroSer(rol) {
+  const { data: cod, error } = await sb.rpc('aj_pedir', { p: P, r: rol, s: sesion });
+  if (error || !cod) return mensaje('No se pudo. ¿La partida ya terminó?');
+  $('codigo').textContent = cod;
+  $('linkWa').href = `https://wa.me/${estado.bot_num || botNum}?text=${encodeURIComponent('!soy ' + cod)}`;
+  $('elegir').classList.add('oculto'); $('verificar').classList.remove('oculto');
+  clearInterval(esperaVerif);
+  esperaVerif = setInterval(async () => { if (await revisarRol()) clearInterval(esperaVerif); }, 2000);
+}
+$('soyW').onclick = () => quieroSer('w');
+$('soyB').onclick = () => quieroSer('b');
+$('cancelarVerif').onclick = () => { clearInterval(esperaVerif); $('verificar').classList.add('oculto'); pintarEstado(); };
+$('soyEsp').onclick = () => { $('elegir').classList.add('oculto'); $('nombreEsp').classList.remove('oculto'); $('inpNombre').value = guardado('aj-nombre') || ''; $('inpNombre').focus(); };
+$('entrarEsp').onclick = () => {
+  const n = $('inpNombre').value.trim().slice(0, 20); if (!n) return $('inpNombre').focus();
+  guardado('aj-nombre', n); soyEspectador = true; $('nombreEsp').classList.add('oculto'); pintarEstado(); actualizarPresencia();
+};
+$('btnRendir').onclick = async () => { if (await confirmar('¿Seguro que te rindes?')) await sb.rpc('aj_accion', { p: P, s: sesion, t: 'rendirse' }); };
+$('btnTablas').onclick = async () => { await sb.rpc('aj_accion', { p: P, s: sesion, t: 'tablas' }); $('btnTablas').textContent = 'Enviado ✔'; };
+
+// ---------- espectadores en vivo ----------
+let canal = null, botNum = '';
+function actualizarPresencia() {
+  if (!canal || !estado) return;
+  const yo = miRol ? { nombre: (miRol === 'w' ? estado.blancas : estado.negras).nombre, jugador: true } : soyEspectador ? { nombre: guardado('aj-nombre'), jugador: false } : { nombre: null };
+  canal.track(yo).catch(() => {});
+}
+function pintarPresencia() {
+  const gente = Object.values(canal.presenceState()).map(l => l[0]);
+  const jug = new Set(), esp = []; let anon = 0;
+  for (const g of gente) { if (g.jugador) jug.add(g.nombre); else if (g.nombre) esp.push(g.nombre); else anon++; }
+  $('espectadores').innerHTML = [...jug].map(n => `<span class="chip jug">🎮 ${esc(n)}</span>`).join('') + esp.map(n => `<span class="chip">👀 ${esc(n)}</span>`).join('') + (anon ? `<span class="chip">+${anon} sin nombre</span>` : '') || '<span class="pequeno">Nadie todavía</span>';
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+async function revisarBot() {
+  const { data } = await sb.rpc('aj_bot_vivo');
+  const dormido = !data || Date.now() - new Date(data).getTime() > 60000;
+  $('avisoBot').classList.toggle('oculto', !dormido || !!estado?.fin);
+}
+
+let ultimoAviso = Date.now(), ultimaFecha = '';
+function recibido(fila) {
+  ultimoAviso = Date.now();
+  if (fila.actualizada && fila.actualizada === ultimaFecha) return;
+  ultimaFecha = fila.actualizada || '';
+  botNum = fila.bot_num; aplicar({ ...fila.estado, bot_num: fila.bot_num });
+}
+async function iniciar() {
+  if (!P) { $('cargando').textContent = 'Falta el código de la partida. Abre el link que mandó el bot en el grupo.'; return; }
+  const { data, error } = await sb.from('aj_partidas').select('*').eq('id', P).maybeSingle();
+  if (error || !data) { $('cargando').textContent = 'No encontré esta partida. Pide el link otra vez con !link en el grupo.'; return; }
+  botNum = data.bot_num;
+  $('cargando').classList.add('oculto'); $('juego').classList.remove('oculto');
+  vista = 'w'; armarCasillas();
+  if (data.estado.fin) finMostrado = true;
+  recibido(data);
+  await revisarRol();
+  sb.channel('aj-db-' + P).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'aj_partidas', filter: `id=eq.${P}` },
+    ({ new: fila }) => { recibido(fila); }).subscribe();
+  // respaldo por si el "en vivo" se pierde un mensaje: cada 4 s pregunta si hay algo nuevo
+  setInterval(async () => {
+    if (document.hidden || Date.now() - ultimoAviso < 4000) return;
+    const { data: d } = await sb.from('aj_partidas').select('*').eq('id', P).maybeSingle();
+    if (d) recibido(d);
+  }, 4000);
+  canal = sb.channel('aj-gente-' + P, { config: { presence: { key: sesion } } });
+  canal.on('presence', { event: 'sync' }, pintarPresencia).subscribe(s => { if (s === 'SUBSCRIBED') actualizarPresencia(); });
+  revisarBot(); setInterval(revisarBot, 20000);
+  // por si el celular durmió la página: al volver, recarga el estado
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    const { data: d } = await sb.from('aj_partidas').select('*').eq('id', P).maybeSingle();
+    if (d) recibido(d);
+    if (!miRol) revisarRol();
+  });
+}
+window.AJ = { get juego() { return juego; }, get estado() { return estado; }, get miRol() { return miRol; }, sesion, P };
+iniciar();
+</script>
+</body>
+</html>
