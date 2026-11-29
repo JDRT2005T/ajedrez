@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#161512">
+<title>Tablero de práctica</title>
+<link rel="icon" href="piezas/wN.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#161512;--panel:#262421;--borde:#3a3733;--texto:#e8e6e3;--suave:#9b9893;--verde:#629924;--verde2:#7fbf3a;--claro:#f0d9b5;--oscuro:#b58863;--marca:rgba(155,199,0,.45);--idea:#ffb020}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:Outfit,system-ui,sans-serif}
+body{min-height:100vh;display:flex;justify-content:center;padding:10px 0 30px}
+main{width:min(100vw - 16px,560px)}
+h1{font-size:20px;margin:4px 0 8px;text-align:center}
+.zona{display:flex;gap:6px}
+#barra{width:16px;border-radius:5px;overflow:hidden;background:#3c3a37;position:relative;flex:none}
+#barraB{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f4f4;transition:height .4s ease}
+#barraT{position:absolute;left:0;right:0;font-size:9px;font-weight:800;text-align:center;color:#555;bottom:3px;z-index:1}
+#tablero{position:relative;flex:1;aspect-ratio:1;border-radius:6px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 6px 24px #0008}
+.casilla{position:absolute;width:12.5%;height:12.5%}
+.casilla.c{background:var(--claro)}.casilla.o{background:var(--oscuro)}
+.casilla.ult::after{content:"";position:absolute;inset:0;background:var(--marca)}
+.casilla.sel::after{content:"";position:absolute;inset:0;background:rgba(20,85,30,.5)}
+.casilla.jaque{background:radial-gradient(circle,#ff2a2a 0%,#e0141488 40%,transparent 75%),var(--oscuro)}
+.casilla .coord{position:absolute;font-size:11px;font-weight:600;pointer-events:none;z-index:1}
+.casilla.c .coord{color:var(--oscuro)}.casilla.o .coord{color:var(--claro)}
+.coord.f{left:3px;top:1px}.coord.l{right:3px;bottom:0}
+.punto{position:absolute;width:12.5%;height:12.5%;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+.punto::after{content:"";width:30%;height:30%;border-radius:50%;background:rgba(20,85,30,.5)}
+.punto.come::after{width:92%;height:92%;background:none;border:5px solid rgba(20,85,30,.5)}
+.pieza{position:absolute;width:12.5%;height:12.5%;z-index:3;transition:transform .18s ease;pointer-events:none}
+.pieza img{width:100%;height:100%;display:block}
+.pieza.arrastra{transition:none;z-index:10;scale:1.25;filter:drop-shadow(0 6px 6px #0007)}
+#flechas{position:absolute;inset:0;z-index:6;pointer-events:none}
+#estado{text-align:center;font-size:17px;font-weight:800;margin:10px 0 4px;min-height:24px}
+.fila{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+button{flex:1;min-width:70px;border:0;border-radius:10px;padding:12px 8px;font:600 15px Outfit,sans-serif;cursor:pointer;background:var(--borde);color:var(--texto)}
+button.idea{background:var(--idea);color:#1c1300;font-weight:800;font-size:17px}
+button.verde{background:var(--verde);color:#fff}
+button.activo{outline:3px solid var(--verde2)}
+button:active{filter:brightness(1.2)}
+button:disabled{opacity:.4}
+.caja{background:var(--panel);border-radius:12px;padding:14px;margin:10px 0}
+.caja h3{margin:0 0 8px;font-size:15px;color:var(--suave);font-weight:600}
+#ideaTxt{font-size:18px;font-weight:800;line-height:1.35}
+#ideaTxt small{display:block;font-size:14px;color:var(--suave);font-weight:400;margin-top:4px}
+#jugadas{font-size:14px;color:var(--suave);line-height:1.8;max-height:120px;overflow:auto}
+#jugadas span{cursor:pointer;padding:1px 4px;border-radius:4px}
+#jugadas span.act{background:var(--verde);color:#fff}
+.oculto{display:none!important}
+.pequeno{font-size:13px;color:var(--suave);text-align:center}
+#capa{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.promo{display:flex;gap:8px;justify-content:center}
+.promo img{width:64px;height:64px;background:var(--claro);border-radius:10px;padding:4px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <h1>♟️ Tablero de práctica</h1>
+  <div class="zona">
+    <div id="barra"><div id="barraB"></div><div id="barraT">0.0</div></div>
+    <div id="tablero"><svg id="flechas" viewBox="0 0 800 800"></svg></div>
+  </div>
+  <div id="estado"></div>
+  <div class="fila"><button class="idea" id="btnIdea">💡 Dame una idea</button></div>
+  <div id="cajaIdea" class="caja oculto">
+    <h3>💡 Mejor movimiento</h3>
+    <div id="ideaTxt">Pensando…</div>
+    <div class="fila"><button class="verde" id="btnJugarla" disabled>▶ Jugarla</button><button id="btnAuto">🔁 Idea siempre: NO</button></div>
+  </div>
+  <div class="fila">
+    <button id="btnAtras">⬅ Atrás</button>
+    <button id="btnAdelante">Adelante ➡</button>
+    <button id="btnGirar">🔄 Girar</button>
+    <button id="btnNueva">🆕 Nueva</button>
+  </div>
+  <div class="caja"><h3>Jugadas</h3><div id="jugadas">Mueve cualquier pieza, blancas o negras.</div></div>
+  <div class="pequeno">Aquí mueves los dos lados. Es solo para practicar, no cuenta en el grupo.<br>Motor: Stockfish (GPL) · Piezas: Colin M.L. Burnett (CC BY-SA 3.0)</div>
+</main>
+<div id="capa" class="oculto"><div class="caja" style="max-width:420px;width:100%;text-align:center"><h3>Coronar en…</h3><div class="promo" id="promo"></div></div></div>
+
+<script type="module">
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+const $ = id => document.getElementById(id);
+const NOMBRE = { p: 'Peón', n: 'Caballo', b: 'Alfil', r: 'Torre', q: 'Dama', k: 'Rey' };
+let partida = new Chess();
+let historia = [];       // jugadas (verbose) de la línea
+let pos = 0;             // cuántas jugadas están puestas
+let girado = false, sel = null, idea = null, ideaAuto = false, pidiendo = false;
+const tablero = $('tablero'), flechas = $('flechas');
+
+// ---------- motor ----------
+const motor = new Worker('stockfish.js');
+let esperaFen = null, mejorActual = null, evalActual = null;
+motor.onmessage = e => {
+  const l = String(e.data);
+  if (l.startsWith('info') && l.includes(' pv ') && esperaFen) {
+    const m = l.match(/score (cp|mate) (-?\d+)/), pv = l.split(' pv ')[1].trim().split(' ');
+    if (m) evalActual = { tipo: m[1], v: +m[2], pv };
+  }
+  if (l.startsWith('bestmove') && esperaFen) {
+    const fen = esperaFen; esperaFen = null;
+    if (fen !== partida.fen()) return pensar();          // cambió la posición mientras pensaba
+    terminarIdea(l.split(' ')[1], evalActual);
+  }
+};
+motor.postMessage('uci'); motor.postMessage('setoption name Skill Level value 20'); motor.postMessage('isready');
+function pensar() {
+  if (partida.isGameOver()) { mostrarFin(); return; }
+  motor.postMessage('stop');
+  esperaFen = partida.fen(); evalActual = null;
+  motor.postMessage('position fen ' + esperaFen);
+  motor.postMessage('go movetime 1500');
+}
+function blancoVe(ev) {    // valor desde las blancas
+  const s = partida.turn() === 'w' ? 1 : -1;
+  return ev ? { tipo: ev.tipo, v: ev.v * s } : null;
+}
+function ponerBarra(ev) {
+  let pct = 50, txt = '0.0';
+  if (ev?.tipo === 'mate') { pct = ev.v > 0 ? 100 : 0; txt = 'M' + Math.abs(ev.v); }
+  else if (ev) { pct = 50 + 50 * (2 / (1 + Math.exp(-ev.v / 250)) - 1); txt = (Math.abs(ev.v) / 100).toFixed(1); }
+  $('barraB').style.height = (girado ? 100 - pct : pct) + '%';
+  $('barraB').style.top = girado ? '0' : ''; $('barraB').style.bottom = girado ? '' : '0';
+  $('barraT').textContent = txt;
+}
+function explicar(mv) {
+  const quien = mv.color === 'w' ? 'Blancas' : 'Negras';
+  let t = mv.san.startsWith('O-O-O') ? 'Enroque largo' : mv.san.startsWith('O-O') ? 'Enroque corto'
+    : `${NOMBRE[mv.piece]} de ${mv.from} a ${mv.to}`;
+  if (mv.captured) t += `, se come ${NOMBRE[mv.captured].toLowerCase() === 'dama' ? 'la dama' : 'el ' + NOMBRE[mv.captured].toLowerCase()}`;
+  if (mv.promotion) t += `, corona ${NOMBRE[mv.promotion].toLowerCase()}`;
+  if (mv.san.includes('#')) t += ' ¡JAQUE MATE!'; else if (mv.san.includes('+')) t += ' (jaque)';
+  return `${quien}: ${t}`;
+}
+function comoVa(ev) {
+  if (!ev) return '';
+  if (ev.tipo === 'mate') return ev.v > 0 ? `Las blancas dan mate en ${ev.v}` : `Las negras dan mate en ${-ev.v}`;
+  const p = ev.v / 100, a = Math.abs(p), lado = p > 0 ? 'blancas' : 'negras';
+  if (a < 0.4) return 'Está pareja';
+  if (a < 1.2) return `Las ${lado} van un poquito mejor (+${a.toFixed(1)})`;
+  if (a < 3) return `Las ${lado} van mejor (+${a.toFixed(1)})`;
+  return `Las ${lado} van ganando claro (+${a.toFixed(1)})`;
+}
+function terminarIdea(uci, ev) {
+  pidiendo = false;
+  const evB = blancoVe(ev); ponerBarra(evB);
+  if (!uci || uci === '(none)') return;
+  const prueba = new Chess(partida.fen());
+  let mv; try { mv = prueba.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch { return; }
+  idea = mv;
+  // la jugada siguiente que se espera del rival (segunda flecha)
+  let sigue = '';
+  if (ev?.pv?.[1]) { try { const r = prueba.move({ from: ev.pv[1].slice(0, 2), to: ev.pv[1].slice(2, 4), promotion: ev.pv[1][4] || 'q' }); sigue = `Si la juegas, lo más probable es que respondan: ${explicar(r).split(': ')[1]}.`; } catch {} }
+  if (!$('cajaIdea').classList.contains('oculto')) {
+    $('ideaTxt').innerHTML = `${explicar(mv)} <span style="color:var(--suave)">(${mv.san})</span><small>${comoVa(evB)}. ${sigue}</small>`;
+    $('btnJugarla').disabled = false;
+    dibujarFlecha(mv.from, mv.to);
+  }
+}
+function pedirIdea() {
+  $('cajaIdea').classList.remove('oculto');
+  idea = null; $('btnJugarla').disabled = true; borrarFlecha();
+  if (partida.isGameOver()) { mostrarFin(); return; }
+  $('ideaTxt').textContent = 'Pensando… 🤔'; pidiendo = true; pensar();
+}
+function mostrarFin() { $('ideaTxt').textContent = 'La partida terminó. Dale "Atrás" o "Nueva".'; $('btnJugarla').disabled = true; }
+
+// ---------- flechas ----------
+function centro(c) { let f = c.charCodeAt(0) - 97, r = +c[1] - 1; if (girado) { f = 7 - f; r = 7 - r; } return [f * 100 + 50, (7 - r) * 100 + 50]; }
+function borrarFlecha() { flechas.innerHTML = ''; }
+function dibujarFlecha(a, b) {
+  const [x1, y1] = centro(a), [x2, y2] = centro(b), ang = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1) - 30;
+  flechas.innerHTML = `<g transform="translate(${x1} ${y1}) rotate(${ang * 180 / Math.PI})" opacity=".85">
+    <rect x="0" y="-11" width="${L - 20}" height="22" rx="6" fill="#ffb020"/>
+    <polygon points="${L - 30},-30 ${L + 18},0 ${L - 30},30" fill="#ffb020"/></g>
+    <circle cx="${x1}" cy="${y1}" r="30" fill="none" stroke="#ffb020" stroke-width="8" opacity=".85"/>`;
+}
+
+// ---------- tablero ----------
+function xy(c) { let f = c.charCodeAt(0) - 97, r = +c[1] - 1; if (girado) { f = 7 - f; r = 7 - r; } return [f * 12.5, (7 - r) * 12.5]; }
+function casillaDe(px, py) {
+  const b = tablero.getBoundingClientRect();
+  let f = Math.floor((px - b.left) / b.width * 8), r = 7 - Math.floor((py - b.top) / b.height * 8);
+  if (f < 0 || f > 7 || r < 0 || r > 7) return null;
+  if (girado) { f = 7 - f; r = 7 - r; }
+  return String.fromCharCode(97 + f) + (r + 1);
+}
+function pintar() {
+  [...tablero.querySelectorAll('.casilla,.pieza,.punto')].forEach(n => n.remove());
+  const ult = historia[pos - 1], frag = document.createDocumentFragment();
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const c = String.fromCharCode(97 + f) + (r + 1), [x, y] = xy(c), d = document.createElement('div');
+    d.className = 'casilla ' + ((f + r) % 2 ? 'c' : 'o');
+    if (ult && (ult.from === c || ult.to === c)) d.classList.add('ult');
+    if (sel === c) d.classList.add('sel');
+    const pz = partida.get(c);
+    if (partida.inCheck() && pz?.type === 'k' && pz.color === partida.turn()) d.classList.add('jaque');
+    d.style.left = x + '%'; d.style.top = y + '%';
+    const filaAbajo = girado ? 7 : 0, colIzq = girado ? 7 : 0;
+    if (r === filaAbajo) d.innerHTML += `<span class="coord l">${c[0]}</span>`;
+    if (f === colIzq) d.innerHTML += `<span class="coord f">${c[1]}</span>`;
+    frag.appendChild(d);
+    if (pz) { const p = document.createElement('div'); p.className = 'pieza'; p.dataset.c = c; p.style.left = x + '%'; p.style.top = y + '%'; p.innerHTML = `<img src="piezas/${pz.color}${pz.type.toUpperCase()}.svg" alt="">`; frag.appendChild(p); }
+  }
+  if (sel) for (const m of partida.moves({ square: sel, verbose: true })) {
+    const [x, y] = xy(m.to), p = document.createElement('div');
+    p.className = 'punto' + (m.captured ? ' come' : ''); p.style.left = x + '%'; p.style.top = y + '%'; frag.appendChild(p);
+  }
+  tablero.insertBefore(frag, flechas);
+  // estado
+  let t = partida.turn() === 'w' ? '⚪ Juegan blancas' : '⚫ Juegan negras';
+  if (partida.isCheckmate()) t = `🏆 ¡Jaque mate! Ganan las ${partida.turn() === 'w' ? 'negras' : 'blancas'}`;
+  else if (partida.isStalemate()) t = '🤝 Tablas por ahogado';
+  else if (partida.isDraw()) t = '🤝 Tablas';
+  else if (partida.inCheck()) t += ' — ¡JAQUE!';
+  $('estado').textContent = t;
+  $('btnAtras').disabled = pos === 0; $('btnAdelante').disabled = pos >= historia.length;
+  const js = $('jugadas');
+  if (!historia.length) js.textContent = 'Mueve cualquier pieza, blancas o negras.';
+  else { js.innerHTML = historia.map((m, i) => (i % 2 ? '' : `<b>${i / 2 + 1}.</b> `) + `<span data-i="${i + 1}" class="${i + 1 === pos ? 'act' : ''}">${m.san}</span>`).join(' '); js.scrollTop = 1e6; }
+}
+function irA(n) {
+  partida = new Chess(); for (let i = 0; i < n; i++) partida.move(historia[i].san);
+  pos = n; sel = null; despuesDeCambio();
+}
+function despuesDeCambio() {
+  idea = null; borrarFlecha(); pintar();
+  if (ideaAuto) pedirIdea();
+  else { $('cajaIdea').classList.add('oculto'); pensarBarra(); }
+}
+function pensarBarra() { if (!partida.isGameOver()) { pidiendo = false; pensar(); } else ponerBarra(partida.isCheckmate() ? { tipo: 'mate', v: partida.turn() === 'w' ? -1 : 1 } : null); }
+
+async function mover(de, a) {
+  const cand = partida.moves({ square: de, verbose: true }).filter(m => m.to === a);
+  if (!cand.length) return false;
+  let promo;
+  if (cand[0].promotion) promo = await elegirPromo(cand[0].color);
+  const mv = partida.move({ from: de, to: a, promotion: promo || 'q' });
+  historia = historia.slice(0, pos); historia.push(mv); pos++;
+  sel = null; despuesDeCambio(); return true;
+}
+function elegirPromo(color) {
+  return new Promise(ok => {
+    $('promo').innerHTML = ['q', 'r', 'b', 'n'].map(t => `<img data-t="${t}" src="piezas/${color}${t.toUpperCase()}.svg">`).join('');
+    $('capa').classList.remove('oculto');
+    $('promo').onclick = e => { const t = e.target.dataset.t; if (t) { $('capa').classList.add('oculto'); ok(t); } };
+  });
+}
+
+// arrastrar o tocar
+let arr = null;
+tablero.addEventListener('pointerdown', e => {
+  const c = casillaDe(e.clientX, e.clientY); if (!c) return;
+  const pz = partida.get(c);
+  if (sel && sel !== c && partida.moves({ square: sel, verbose: true }).some(m => m.to === c)) { mover(sel, c); return; }
+  if (pz && pz.color === partida.turn()) {
+    sel = c; pintar();
+    const el = tablero.querySelector(`.pieza[data-c="${c}"]`);
+    arr = { de: c, el, x: e.clientX, y: e.clientY, movio: false };
+    tablero.setPointerCapture(e.pointerId);
+  } else { sel = null; pintar(); }
+});
+tablero.addEventListener('pointermove', e => {
+  if (!arr) return;
+  const dx = e.clientX - arr.x, dy = e.clientY - arr.y;
+  if (!arr.movio && Math.hypot(dx, dy) < 6) return;
+  arr.movio = true; arr.el.classList.add('arrastra'); arr.el.style.transform = `translate(${dx}px,${dy}px)`;
+});
+tablero.addEventListener('pointerup', async e => {
+  if (!arr) return; const a = arr; arr = null;
+  if (!a.movio) return;
+  const c = casillaDe(e.clientX, e.clientY);
+  if (!c || c === a.de || !(await mover(a.de, c))) { a.el.classList.remove('arrastra'); a.el.style.transform = ''; }
+});
+
+// ---------- botones ----------
+$('btnIdea').onclick = pedirIdea;
+$('btnJugarla').onclick = () => { if (idea) mover(idea.from, idea.to); };
+$('btnAuto').onclick = () => { ideaAuto = !ideaAuto; $('btnAuto').textContent = '🔁 Idea siempre: ' + (ideaAuto ? 'SÍ' : 'NO'); $('btnAuto').classList.toggle('activo', ideaAuto); };
+$('btnAtras').onclick = () => pos > 0 && irA(pos - 1);
+$('btnAdelante').onclick = () => pos < historia.length && irA(pos + 1);
+$('btnGirar').onclick = () => { girado = !girado; pintar(); if (idea) dibujarFlecha(idea.from, idea.to); ponerBarra(blancoVe(evalActual)); };
+$('btnNueva').onclick = () => { historia = []; irA(0); };
+$('jugadas').onclick = e => { const i = e.target.dataset?.i; if (i) irA(+i); };
+
+pintar(); pensarBarra();
+window.PRACTICA = { get fen() { return partida.fen(); }, get idea() { return idea; }, mover, irA, pedirIdea, get pos() { return pos; } };
+</script>
+</body>
+</html>
